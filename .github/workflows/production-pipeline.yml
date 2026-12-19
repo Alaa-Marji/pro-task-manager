@@ -1,0 +1,57 @@
+name: Production CI/CD Pipeline
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  # 1. مرحلة التكامل المستمر (CI)
+  quality-and-build:
+    name: فحص الجودة، الاختبارات، والبناء
+    runs-on: ubuntu-latest
+    steps:
+      - name: سحب الكود المصدري
+        uses: actions/checkout@v4
+
+      - name: إعداد بيئة Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: تثبيت الاعتماديات
+        run: npm install
+
+      - name: فحص نظافة الكود (Linting)
+        run: npm run lint
+
+      - name: تشغيل اختبارات الوحدات (Unit Tests)
+        run: npm test
+
+      - name: بناء نسخة الإنتاج (Production Build)
+        run: npm run build
+
+      - name: رفع حزمة الإنتاج (Artifact)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './dist'
+
+  # 2. مرحلة النشر المستمر (CD)
+  deploy-production:
+    name: النشر على بيئة الإنتاج
+    needs: quality-and-build
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: نشر النسخة النهائية
+        id: deployment
+        uses: actions/deploy-pages@v4
